@@ -1,0 +1,33 @@
+{
+  "name": "secure-coding-assistant",
+  "displayName": "Secure Coding Assistant",
+  "description": "Detects security anti-patterns and suggests fixes using Semgrep",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Linters"],
+  "activationEvents": ["*"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "secureAssistant.scanNow",
+        "title": "Secure Assistant: Scan Current File"
+      },
+      {
+        "command": "secureAssistant.scanWorkspace",
+        "title": "Secure Assistant: Scan Entire Workspace"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/vscode": "^1.80.0"
+  }
+}

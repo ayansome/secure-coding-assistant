@@ -1,0 +1,47 @@
+rules:
+  - id: missing-auth-middleware
+    patterns:
+      - pattern-either:
+          - pattern: |
+              app.$METHOD($PATH, function($REQ, $RES) {
+                ...
+              });
+          - pattern: |
+              app.$METHOD($PATH, ($REQ, $RES) => {
+                ...
+              });
+          - pattern: |
+              app.$METHOD($PATH, async function($REQ, $RES) {
+                ...
+              });
+          - pattern: |
+              app.$METHOD($PATH, async ($REQ, $RES) => {
+                ...
+              });
+          - pattern: |
+              router.$METHOD($PATH, function($REQ, $RES) {
+                ...
+              });
+          - pattern: |
+              router.$METHOD($PATH, ($REQ, $RES) => {
+                ...
+              });
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: ^["'](\/admin|\/api|\/dashboard|\/user|\/account|\/settings|\/delete|\/update|\/manage).*["']$
+    message: >
+      MISSING AUTHENTICATION MIDDLEWARE DETECTED on a sensitive route.
+      This route handler has no middleware between the path and the function, meaning no authentication or authorization check runs before the handler executes.
+      Note: this rule is necessarily specific to common Express.js route definition styles (function, arrow function, async variants, app and router objects), since detecting custom authorization middleware is inherently codebase-specific, no generic static rule can know your organization's exact middleware function name.
+      Add your authentication middleware as an additional argument before the handler function.
+      MITRE ATT&CK: T1078 | Tactic: Initial Access | Technique: Valid Accounts |
+      Impact: Attacker can access sensitive routes such as admin or account management endpoints without authentication.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      mitre_attack_id: T1078
+      mitre_tactic: Initial Access
+      mitre_technique: Valid Accounts
+      impact: Attacker can access protected routes without authentication
+      fix: Add authentication middleware as an additional argument before the handler function
+      known_limitation: covers Express.js route definition styles only, custom middleware names cannot be generically detected, consistent with documented limitations in Semgrep's own taint source coverage for web frameworks

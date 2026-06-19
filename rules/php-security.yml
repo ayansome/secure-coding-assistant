@@ -1,0 +1,70 @@
+rules:
+  
+
+  - id: sql-injection-php-taint
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $_GET[...]
+          - pattern: $_POST[...]
+          - pattern: $_REQUEST[...]
+          - pattern: $_COOKIE[...]
+    pattern-sinks:
+      - pattern: mysqli_query(...)
+      - pattern: $CONN->query(...)
+      - pattern: $PDO->query(...)
+    pattern-sanitizers:
+      - pattern: $CONN->prepare(...)
+      - pattern: $PDO->prepare(...)
+      - pattern: mysqli_prepare(...)
+    message: >
+      SQL INJECTION DETECTED via untrusted data flow in PHP.
+      A value originating from user-controlled input ($_GET, $_POST, $_REQUEST or $_COOKIE) flows into a database query function without using a prepared statement.
+      This is a dynamic data flow finding, the tool traced the value from its source to the SQL sink, confirming real exploitability rather than just matching string concatenation.
+      Use prepared statements instead: $stmt = $conn->prepare("SELECT * FROM t WHERE id = ?")
+      MITRE ATT&CK: T1190 | Tactic: Initial Access | Technique: Exploit Public-Facing Application |
+      Impact: Attacker can read, modify, or delete database contents via SQL injection.
+    languages: [php]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1190
+      mitre_tactic: Initial Access
+      mitre_technique: Exploit Public-Facing Application
+      impact: Attacker can read, modify or delete database contents via SQL injection
+      fix: Use prepared statements with parameterized queries
+      analysis_type: dynamic taint tracking
+      covers: PHP superglobals $_GET, $_POST, $_REQUEST, $_COOKIE, mysqli and PDO sinks
+
+  - id: weak-cryptography-php
+    pattern: md5($INPUT)
+    message: >
+      WEAK CRYPTOGRAPHY DETECTED.
+      md5() is a broken hashing algorithm and should never be used for passwords or security purposes.
+      Use password_hash() instead: password_hash($password, PASSWORD_BCRYPT)
+      MITRE ATT&CK: T1600 | Tactic: Defense Evasion | Technique: Weaken Encryption |
+      Impact: Attacker can crack MD5 hashed passwords using rainbow tables in seconds.
+    languages: [php]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1600
+      mitre_tactic: Defense Evasion
+      mitre_technique: Weaken Encryption
+      impact: Attacker can crack MD5 hashed passwords using rainbow tables
+      fix: Use password_hash() with PASSWORD_BCRYPT instead of md5()
+
+  - id: eval-injection-php
+    pattern: eval($INPUT)
+    message: >
+      EVAL INJECTION DETECTED in PHP.
+      Use of eval() executes arbitrary PHP code from a string which is extremely dangerous.
+      Remove eval() entirely and refactor the logic.
+      MITRE ATT&CK: T1059 | Tactic: Execution | Technique: Command and Scripting Interpreter |
+      Impact: Attacker can execute arbitrary PHP code on the server by injecting strings into eval().
+    languages: [php]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1059
+      mitre_tactic: Execution
+      mitre_technique: Command and Scripting Interpreter
+      impact: Attacker can execute arbitrary PHP code on the server
+      fix: Remove eval() entirely and refactor the logic

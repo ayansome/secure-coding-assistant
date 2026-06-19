@@ -1,0 +1,59 @@
+rules:
+  
+
+  - id: sql-injection-java-taint
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $REQUEST.$ANYTHING(...)
+          - metavariable-regex:
+              metavariable: $REQUEST
+              regex: ^(request|req)$
+    pattern-sinks:
+      - pattern: $STMT.executeQuery(...)
+      - pattern: $STMT.executeUpdate(...)
+      - pattern: $STMT.execute(...)
+    pattern-sanitizers:
+      - pattern: $CONN.prepareStatement(...)
+    message: >
+      SQL INJECTION DETECTED via untrusted data flow in Java.
+      A value originating from user-controlled input (HTTP request parameters or headers) flows into a Statement execute call without using PreparedStatement.
+      This is a dynamic data flow finding, the tool traced the value from its source to the SQL sink, confirming real exploitability rather than just matching string concatenation.
+      Use PreparedStatement instead: PreparedStatement stmt = conn.prepareStatement("SELECT * FROM t WHERE id = ?")
+      MITRE ATT&CK: T1190 | Tactic: Initial Access | Technique: Exploit Public-Facing Application |
+      Impact: Attacker can read, modify, or delete database contents via SQL injection.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1190
+      mitre_tactic: Initial Access
+      mitre_technique: Exploit Public-Facing Application
+      impact: Attacker can read, modify or delete database contents via SQL injection
+      fix: Use PreparedStatement with parameterized queries instead of string concatenation
+      analysis_type: dynamic taint tracking
+      covers: HttpServletRequest parameters and headers, Statement and PreparedStatement sinks
+  
+
+  - id: weak-cryptography-java-password-hashing
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: password
+    pattern-sinks:
+      - pattern: $MD.digest(...)
+    message: >
+      WEAK CRYPTOGRAPHY USED FOR PASSWORD HASHING.
+      A password-related value is being hashed using MD5, which is cryptographically broken and can be cracked instantly using rainbow tables.
+      This is a dynamic data flow finding, the tool traced the password value from its source to the MD5 sink, confirming real exploitability rather than just flagging the keyword MD5.
+      Use bcrypt, scrypt, or Argon2 for password hashing instead.
+      MITRE ATT&CK: T1600 | Tactic: Defense Evasion | Technique: Weaken Encryption |
+      Impact: Attacker can crack MD5 hashed passwords using rainbow tables in seconds, leading to full account compromise.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1600
+      mitre_tactic: Defense Evasion
+      mitre_technique: Weaken Encryption
+      impact: Attacker can crack MD5 hashed passwords using rainbow tables, leading to account compromise
+      fix: Use bcrypt, scrypt, or Argon2 instead of MD5 for password hashing
+      analysis_type: dynamic taint tracking

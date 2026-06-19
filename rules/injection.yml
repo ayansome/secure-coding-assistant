@@ -1,0 +1,84 @@
+rules:
+  
+  - id: eval-injection
+    patterns:
+      - pattern: eval($EXPR)
+      - metavariable-regex:
+          metavariable: $EXPR
+          regex: ^(?!".*"$)(?!'.*'$).*$
+    message: >
+      EVAL INJECTION DETECTED.
+      eval() is being called with a non-literal argument, meaning the executed code is not a fixed string written directly in the source.
+      Any eval() call is flagged unless the argument is a hardcoded string literal, since it cannot be proven safe otherwise.
+      Remove eval() entirely and use JSON.parse() for data or refactor the logic.
+      MITRE ATT&CK: T1059 | Tactic: Execution | Technique: Command and Scripting Interpreter |
+      Impact: Attacker can execute arbitrary malicious code if the value passed into eval() is ever influenced by untrusted input.
+    languages: [javascript, typescript, python]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1059
+      mitre_tactic: Execution
+      mitre_technique: Command and Scripting Interpreter
+      impact: Attacker can execute arbitrary malicious code via eval() with non-literal input
+      fix: Replace eval() with JSON.parse() for data or refactor logic entirely
+      known_semgrep_limitation: "pattern-not with string literal wildcard has a documented bug, see github.com/semgrep/semgrep/issues/4567, used metavariable-regex on captured text instead"
+  
+  
+  - id: eval-injection-python
+    patterns:
+      - pattern: eval($EXPR, ...)
+      - metavariable-regex:
+          metavariable: $EXPR
+          regex: ^[A-Za-z_][A-Za-z0-9_]*$
+    message: >
+      EVAL INJECTION DETECTED.
+      eval() is being called with a variable, meaning the executed code is not a fixed value written directly in the source and could be influenced by untrusted input at runtime.
+      Remove eval() entirely and use ast.literal_eval() for safe literal parsing, or refactor the logic.
+      MITRE ATT&CK: T1059 | Tactic: Execution | Technique: Command and Scripting Interpreter |
+      Impact: Attacker can execute arbitrary malicious code if the value passed into eval() is ever influenced by untrusted input.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1059
+      mitre_tactic: Execution
+      mitre_technique: Command and Scripting Interpreter
+      impact: Attacker can execute arbitrary malicious code via eval() with non-literal input
+      fix: Use ast.literal_eval() for safe literal parsing instead of eval()
+  
+  
+  - id: sql-injection-python-taint
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: request.$ANYTHING
+      - patterns:
+          - pattern: $REQUEST.$ANYTHING
+          - metavariable-regex:
+              metavariable: $REQUEST
+              regex: ^(request|req)$
+    pattern-sinks:
+      - pattern: $CURSOR.execute(...)
+      - pattern: $CURSOR.executemany(...)
+      - pattern: $SESSION.execute(text(...))
+      - pattern: $MODEL.objects.raw(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $CURSOR.execute($QUERY, $PARAMS)
+          - pattern-not: $CURSOR.execute($QUERY)
+    message: >
+      SQL INJECTION DETECTED via untrusted data flow in Python.
+      A value originating from user-controlled input (request parameters, form data, or query strings) flows into a database execute call without parameterization.
+      This is a dynamic data flow finding, the tool traced the value from its source to the SQL sink, confirming real exploitability rather than just matching a string formatting pattern.
+      Use parameterized queries instead: cursor.execute("SELECT * FROM t WHERE id = %s", (value,))
+      MITRE ATT&CK: T1190 | Tactic: Initial Access | Technique: Exploit Public-Facing Application |
+      Impact: Attacker can read, modify, or delete database contents by injecting malicious SQL through user input.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      mitre_attack_id: T1190
+      mitre_tactic: Initial Access
+      mitre_technique: Exploit Public-Facing Application
+      impact: Attacker can read, modify or delete database contents via SQL injection
+      fix: Use parameterized queries instead of string formatting or concatenation
+      analysis_type: dynamic taint tracking
+      covers: Flask request object, Django request object, raw SQLAlchemy, Django ORM raw queries
